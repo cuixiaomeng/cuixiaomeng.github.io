@@ -200,13 +200,13 @@ function authorLine(p){
  return n
 }
 function renderSelection(){const d=$("#selected-paper");d.replaceChildren();const p=P.find(x=>x.id===selected);if(!p){d.hidden=true;return}d.hidden=false;d.style.setProperty("--color",topic(p.topics[0]).color);const close=make("button","close-detail","×");close.setAttribute("aria-label","Close paper details");close.onclick=()=>{showPreview("");selected="";renderSelection();updateDots()};d.append(close,make("div","detail-meta",String(p.endYear)),make("h3","",p.title),(()=>{const m=make("div","detail-meta");m.append(authorLine(p)," · "+p.note);return m})(),make("p","",p.abstract||p.summary));const a=make("a","",p.url?"Read the paper":"Original research page");a.href=p.url||fallback;a.target="_blank";a.rel="noopener";d.append(a)}
-// List placement is independent of the timeline's published/unpublished encoding.
-const inPublications=p=>p.status==="Publication"||Boolean(p.publicationStatus);
+const isAccepted=p=>Boolean(p.publicationStatus);
+const isPublished=p=>p.status==="Publication";
 function paperRow(p){
  const article=make("article","paper-row");article.id="paper-"+p.id;article.style.setProperty("--color",topic(p.topics[0]).color);
  const b=make("button","paper-title");b.setAttribute("aria-expanded",String(expanded.has(p.id)));b.append(make("span","",p.title),make("span","expand-icon",expanded.has(p.id)?"−":"+"));
  const m=make("div","paper-meta");
- if(inPublications(p)){
+ if(isPublished(p)||isAccepted(p)){
    const journal=make("strong","publication-journal");journal.append(make("em","",p.publicationJournal||p.note));journal.append(",");
    m.append(journal,make("span","",(p.publicationStatus||String(p.year))+","),authorLine(p));
  }else{
@@ -223,7 +223,13 @@ function paperRow(p){
  b.onclick=()=>{expanded.has(p.id)?expanded.delete(p.id):expanded.add(p.id);desc.hidden=!expanded.has(p.id);b.setAttribute("aria-expanded",String(expanded.has(p.id)));b.querySelector(".expand-icon").textContent=expanded.has(p.id)?"−":"+"};
  article.append(b,m,desc);return article
 }
-function renderList(){const root=$("#paper-list");root.replaceChildren();const ps=P.filter(filtered);$("#count").textContent=(ps.length===P.length?P.length:ps.length+" of "+P.length)+" papers";$("#clear-filter").hidden=!theme&&!scope&&!q;const groups=[{name:"Publications",filter:inPublications,working:false},{name:"Working papers",filter:p=>isWorking(p)&&!inPublications(p),working:true},{name:"Book chapter",filter:p=>p.status==="Book chapter",working:false}];groups.forEach(g=>{const papers=ps.filter(g.filter);if(!papers.length)return;const h=make("h3","group-title");h.append(make("i",g.working?"open":""),document.createTextNode(g.name));root.append(h);papers.forEach(p=>root.append(paperRow(p)))});if(!ps.length)root.append(make("p","no-results","No matching papers. Try changing the search or filters."))}
+function renderList(){const root=$("#paper-list");root.replaceChildren();const ps=P.filter(filtered);$("#count").textContent=(ps.length===P.length?P.length:ps.length+" of "+P.length)+" papers";$("#clear-filter").hidden=!theme&&!scope&&!q;const groups=[
+  {name:"Accepted Papers",filter:isAccepted,working:false},
+  {name:"Publications",filter:isPublished,working:false},
+  {name:"Working Papers",filter:p=>isWorking(p)&&!isAccepted(p),working:true},
+  {name:"Book chapter",filter:p=>p.status==="Book chapter",working:false}
+ ];
+ groups.forEach(g=>{const papers=ps.filter(g.filter);if(!papers.length)return;const h=make("h3","group-title");h.append(make("i",g.working?"open":""),document.createTextNode(g.name));root.append(h);papers.forEach(p=>root.append(paperRow(p)))});if(!ps.length)root.append(make("p","no-results","No matching papers. Try changing the search or filters."))}
 function render(){updateDots();renderSelection();renderList()}
 $("#search").addEventListener("input",e=>{showPreview("");selected="";q=e.target.value.trim().toLowerCase();render()});$("#clear-filter").onclick=()=>{showPreview("");theme="";scope="";q="";selected="";$("#search").value="";render()};
 document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{let lang=b.dataset.lang;$("#english-bio").hidden=lang!=="en";$("#chinese-bio").hidden=lang!=="zh";document.querySelectorAll("[data-lang]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))});
